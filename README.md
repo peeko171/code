@@ -1,2 +1,2 @@
 # code
-a collection of code
+my code and solutions to dmoj, spoj, and kattis problems
