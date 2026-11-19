@@ -8,9 +8,18 @@ int main() {
     int a = count/2;
     int b = count/2;
     int c = a;
-    while(a!=0) {
-        while(c!=0) {
-            
+    int d = 1;
+    while(a!=(a+1)) {
+        while(c!=-1) {
+            cout << " ";
+            c--;
         }
+        
+        while(d!=a) {
+            cout << "*";
+            d++;
+        }
+        cout << endl;
+        d++;
     }
 }
