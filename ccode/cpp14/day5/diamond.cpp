@@ -6,6 +6,7 @@ int main() {
     int count;
     int count2 = count;
     int a = count/2+1
+    int spaces = count/2;
     cin >> count;
     while(count!=0) {
         
