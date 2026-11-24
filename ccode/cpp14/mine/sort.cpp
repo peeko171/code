@@ -22,12 +22,14 @@ int main() {
         }
         int sizes = vec1.size();
         int pos = 0;
+        cout << "sorted: " << endl;
         sort(vec1.begin(),vec1.end());
         while(sizes!=0) {
             cout << vec1[pos] << " ";
             sizes--;
             pos++;
         }
+cout << endl;
     } else if(choice==2) {
         vector<int> vec2;
         int in2;
@@ -42,10 +44,12 @@ int main() {
         sort(vec2.begin(),vec2.end());
         int sizes2 = vec2.size();
         int pos = 0;
+        cout << "sorted: " << endl;
         while(sizes2!=0) {
             cout << vec2[pos] << " ";
             pos++;
             sizes2--;
         }
+cout << endl;
     }
 }
