@@ -17,6 +17,7 @@ void stars(int count2) {
 
 int main() {
     int in;
+    cout << "input how big diamond be now pls" << endl;
     cin >> in;
     int spaces1 = in/2+1;
     int end = spaces1 - 1;
