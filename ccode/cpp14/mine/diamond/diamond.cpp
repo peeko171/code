@@ -19,6 +19,7 @@ int main() {
     int in;
     cout << "input how many rows diamond be" << endl;
     cin >> in;
+    cout << "diamonds go below here" << endl;
     int spaces1 = in/2;
     int end = spaces1 - 1;
     int stars1 = 1;
