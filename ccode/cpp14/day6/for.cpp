@@ -2,5 +2,11 @@
 using namespace std;
 
 int main() {
-    cout << "hello!\n";
+    int count;
+    int sum = 0;
+    cout << "input number: " << endl;
+    for(cin >> count;count!=0;count--) {
+        sum += count;
+    }
+    cout << "sum: " << sum << endl;
 }
