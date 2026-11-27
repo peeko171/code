@@ -22,4 +22,5 @@ int main() {
             cout << count2 << " ";
         }
     }
+    cout << endl;
 }
