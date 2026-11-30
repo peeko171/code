@@ -1,7 +1,14 @@
 #include <iostream>
+#include <string>
 using namespace std;
+
+void hello(string name) {
+	cout << "hello " << name << endl;
+}
 
 int main()
 {
-	cout << "hello\n";
+string names;
+cin >> names;
+hello(names);
 }
