@@ -3,7 +3,7 @@
 using namespace std;
 
 void hello(string name) {
-	cout << "hello " << name << endl;
+	cout << "hello " << name << "!" << endl;
 }
 
 int main()
