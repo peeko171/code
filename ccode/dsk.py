@@ -1,11 +1,11 @@
-# dsk-v3.py
+# dsk-v4.py
 #
 # Paste the Acorn BBC DFS hexadecimal dump below, and place a bootable
 # Apple DOS 3.3 disk image named dos.dsk in the same directory.
 
 import os
 import struct
-from typing import Dict, Iterable, List, Set, Tuple
+from typing import Dict, Iterable, List, Tuple
 
 DFS_HEX = r"""
 [PASTE YOUR MULTI-FILE HEX DUMP HERE]
@@ -20,10 +20,7 @@ DISK_SIZE = 143_360
 SECTOR_SIZE = 256
 CATALOG_TRACK = 17
 FILE_START_TRACK = 18
-MAX_TS_ENTRIES_PER_SECTOR = 122  # (256 - 0x0C) // 2
-MAX_APPLESOFT_LINE_NUMBER = 63999
 
-VTOC_SECTOR_OFFSETS = range(0x38, 0xC4, 4)
 CATALOG_ENTRY_OFFSETS = (
     0x0B,
     0x2E,
@@ -34,7 +31,7 @@ CATALOG_ENTRY_OFFSETS = (
     0xDD,
 )
 
-# BBC BASIC II token map -> Applesoft-compatible keyword text
+# Comprehensive BBC BASIC II token map -> Applesoft BASIC equivalents
 BBC_TOKENS = {
     0x80: "AND ",
     0x81: "DIV ",
@@ -45,93 +42,94 @@ BBC_TOKENS = {
     0x86: "LINE ",
     0x87: "OFF ",
     0x88: "STEP ",
-    0x89: "SPC(",
-    0x8A: "TAB(",
+    0x89: "SPC",
+    0x8A: "TAB",
     0x8B: "ELSE ",
     0x8C: "THEN ",
-    0x8E: "OPENIN ",
-    0x8F: "PTR ",
-    0x90: "PAGE ",
-    0x91: "TIME ",
-    0x92: "LOMEM ",
-    0x93: "HIMEM ",
-    0x94: "ABS(",
-    0x95: "ACS(",
-    0x96: "ADVAL(",
-    0x97: "ASC(",
-    0x98: "ASN(",
-    0x99: "ATN(",
-    0x9A: "BGET ",
-    0x9B: "COS(",
-    0x9C: "COUNT ",
-    0x9D: "DEG(",
-    0x9E: "ERL ",
-    0x9F: "ERR ",
-    0xA0: "EVAL(",
-    0xA1: "EXP(",
-    0xA2: "EXT ",
-    0xA3: "FALSE ",
-    0xA4: "FN ",
-    0xA5: "GET ",
-    0xA6: "INKEY(",
-    0xA7: "INSTR(",
-    0xA8: "INT(",
-    0xA9: "LEN(",
-    0xAA: "LN(",
-    0xAB: "LOG(",
+    0x8E: "OPENIN",
+    0x8F: "PTR",
+    0x90: "PAGE",
+    0x91: "TIME",
+    0x92: "LOMEM",
+    0x93: "HIMEM",
+    0x94: "ABS",
+    0x95: "ACS",
+    0x96: "ADVAL",
+    0x97: "ASC",
+    0x98: "ASN",
+    0x99: "ATN",
+    0x9A: "BGET",
+    0x9B: "COS",
+    0x9C: "COUNT",
+    0x9D: "DEG",
+    0x9E: "ERL",
+    0x9F: "ERR",
+    0xA0: "EVAL",
+    0xA1: "EXP",
+    0xA2: "EXT",
+    0xA3: "FALSE",
+    0xA4: "FN",
+    0xA5: "GET",
+    0xA6: "INKEY",
+    0xA7: "INSTR",
+    0xA8: "INT",
+    0xA9: "LEN",
+    0xAA: "LN",
+    0xAB: "LOG",
     0xAC: "NOT ",
-    0xAD: "OPENUP ",
-    0xAE: "OPENOUT ",
-    0xAF: "PI ",
-    0xB0: "POINT(",
-    0xB1: "POS ",
-    0xB2: "RAD(",
-    0xB3: "RND(",
-    0xB4: "SGN(",
-    0xB5: "SIN(",
-    0xB6: "SQR(",
-    0xB7: "TAN(",
+    0xAD: "OPENUP",
+    0xAE: "OPENOUT",
+    0xAF: "PI",
+    0xB0: "POINT",
+    0xB1: "POS",
+    0xB2: "RAD",
+    0xB3: "RND",
+    0xB4: "SGN",
+    0xB5: "SIN",
+    0xB6: "SQR",
+    0xB7: "TAN",
     0xB8: "TO ",
-    0xB9: "TRUE ",
-    0xBA: "USR(",
-    0xBB: "VAL(",
-    0xBC: "VPOS ",
-    0xBD: "CHR$(",
-    0xBE: "GET$(",
-    0xBF: "INKEY$(",
-    0xC0: "LEFT$(",
-    0xC1: "MID$(",
-    0xC2: "RIGHT$(",
-    0xC3: "STR$(",
-    0xC4: "STRING$(",
-    0xC5: "EOF ",
+    0xB9: "TRUE",
+    0xBA: "USR",
+    0xBB: "VAL",
+    0xBC: "VPOS",
+    0xBD: "CHR$",
+    0xBE: "GET$",
+    0xBF: "INKEY$",
+    0xC0: "LEFT$",
+    0xC1: "MID$",
+    0xC2: "RIGHT$",
+    0xC3: "STR$",
+    0xC4: "STRING$",
+    0xC5: "EOF",
     0xC6: "AUTO ",
     0xC7: "DELETE ",
     0xC8: "LOAD ",
     0xC9: "LIST ",
-    0xCA: "NEW ",
-    0xCB: "OLD ",
+    0xCA: "NEW",
+    0xCB: "OLD",
     0xCC: "RENUMBER ",
     0xCD: "SAVE ",
-    0xCF: "PTR ",
-    0xD0: "PAGE ",
-    0xD1: "TIME ",
-    0xD2: "LOMEM ",
-    0xD3: "HIMEM ",
+    0xCE: "EDIT ",
+    0xCF: "PTR",
+    0xD0: "PAGE",
+    0xD1: "TIME",
+    0xD2: "LOMEM",
+    0xD3: "HIMEM",
     0xD4: "SOUND ",
     0xD5: "BPUT ",
     0xD6: "CALL ",
     0xD7: "CHAIN ",
-    0xD8: "CLEAR ",
+    0xD8: "CLEAR",
     0xD9: "CLOSE ",
-    0xDA: "CLG ",
-    0xDB: "HOME ",       # BBC CLS -> Applesoft HOME
+    0xDA: "CLG",
+    0xDB: "HOME",  # BBC CLS -> Applesoft HOME
     0xDC: "DATA ",
     0xDD: "DEF ",
     0xDE: "DIM ",
     0xDF: "DRAW ",
-    0xE0: "END ",
-    0xE1: "ENDPROC ",
+    0xE0: "END",
+    0xE1: "ENDPROC",
     0xE2: "ENVELOPE ",
     0xE3: "FOR ",
     0xE4: "GOSUB ",
@@ -148,15 +146,15 @@ BBC_TOKENS = {
     0xEF: "VDU ",
     0xF0: "PLOT ",
     0xF1: "PRINT ",
-    0xF2: "PROC ",
+    0xF2: "PROC",
     0xF3: "READ ",
     0xF4: "REM ",
-    0xF5: "REPEAT ",
-    0xF6: "REPORT ",
+    0xF5: "REPEAT",
+    0xF6: "REPORT",
     0xF7: "RESTORE ",
-    0xF8: "RETURN ",
-    0xF9: "RUN ",
-    0xFA: "STOP ",
+    0xF8: "RETURN",
+    0xF9: "RUN",
+    0xFA: "STOP",
     0xFB: "COLOUR ",
     0xFC: "TRACE ",
     0xFD: "UNTIL ",
@@ -164,7 +162,7 @@ BBC_TOKENS = {
     0xFF: "OSCLI ",
 }
 
-# Full Applesoft BASIC token table
+# Standard Applesoft BASIC token table
 APPLESOFT_TOKENS = {
     "END": 0x80,
     "FOR": 0x81,
@@ -283,28 +281,16 @@ SORTED_APPLESOFT_TOKENS = sorted(
 
 
 def decode_hex_dump(text: str) -> bytes:
-    cleaned_lines = []
-    for line in text.strip().splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        # Strip optional address prefix like "00000000:" or "0000:"
-        if ":" in line:
-            prefix, rest = line.split(":", 1)
-            if all(c in "0123456789abcdefABCDEFxX" for c in prefix.strip()):
-                line = rest
-        # Strip optional trailing ASCII preview column (e.g. "|....|")
-        if "|" in line:
-            line = line.split("|", 1)[0]
-        cleaned_lines.append(line)
-
-    joined = "".join(cleaned_lines).lower()
-    joined = joined.replace("0x", "").replace(",", "").replace("-", "")
-    hex_chars = "".join(c for c in joined if c in "0123456789abcdef")
-
-    if len(hex_chars) % 2:
+    text = text.strip().lower()
+    text = text.replace("0x", "")
+    text = text.replace("0:", "")
+    text = text.replace(":", "")
+    text = text.replace(",", "")
+    text = text.replace("-", "")
+    text = "".join(character for character in text if character in "0123456789abcdef")
+    if len(text) % 2:
         raise ValueError("The hexadecimal dump has an odd number of digits")
-    return bytes.fromhex(hex_chars)
+    return bytes.fromhex(text)
 
 
 def dos_sector_offset(track: int, sector: int) -> int:
@@ -371,7 +357,7 @@ def is_bbc_basic(payload: bytes) -> bool:
 
 
 def decode_bbc_line_number(b1: int, b2: int, b3: int) -> int:
-    """Decode BBC BASIC's 3-byte encoded target line number (following 0x8D)."""
+    # BBC BASIC stores target line numbers (after 0x8D) as 3 encoded bytes
     low = ((b1 << 2) & 0xC0) ^ b2
     high = ((b1 << 4) & 0xC0) ^ b3
     return (high << 8) | low
@@ -392,77 +378,87 @@ def decode_bbc_basic(payload: bytes) -> List[Tuple[int, str]]:
             break
 
         line_number = (payload[offset + 1] << 8) | payload[offset + 2]
-        if line_number > MAX_APPLESOFT_LINE_NUMBER:
-            raise ValueError(
-                "BBC BASIC line number {} exceeds Applesoft maximum ({})".format(
-                    line_number, MAX_APPLESOFT_LINE_NUMBER
-                )
-            )
-
         line_length = payload[offset + 3]
         if line_length < 4:
             raise ValueError(
                 "Invalid BBC BASIC line length at 0x{:04X}".format(offset)
             )
 
-        body_end = min(offset + line_length, len(payload))
-        body = payload[offset + 4:body_end].rstrip(b"\x0D")
+        body_end = offset + line_length
+        if body_end > len(payload):
+            body_end = len(payload)
 
+        body = payload[offset + 4:body_end].rstrip(b"\x0D")
         text_parts = []
-        i = 0
+        index = 0
         in_quotes = False
         in_rem = False
 
-        while i < len(body):
-            byte = body[i]
+        while index < len(body):
+            byte = body[index]
 
+            # Everything after REM in BBC BASIC is literal text
             if in_rem:
                 if 0x20 <= byte < 0x7F:
                     text_parts.append(chr(byte))
                 else:
-                    text_parts.append("?")
-                i += 1
+                    text_parts.append(".")
+                index += 1
                 continue
 
             if byte == ord('"'):
                 in_quotes = not in_quotes
                 text_parts.append('"')
-                i += 1
+                index += 1
                 continue
 
             if in_quotes:
                 if 0x20 <= byte < 0x7F:
                     text_parts.append(chr(byte))
                 else:
-                    text_parts.append("?")
-                i += 1
+                    text_parts.append(".")
+                index += 1
                 continue
 
-            if byte == 0x8D and i + 3 < len(body):
-                target_line = decode_bbc_line_number(
-                    body[i + 1], body[i + 2], body[i + 3]
+            # 0x8D introduces a 3-byte encoded target line number (requires 4 bytes total)
+            if byte == 0x8D and index + 4 <= len(body):
+                target = decode_bbc_line_number(
+                    body[index + 1],
+                    body[index + 2],
+                    body[index + 3],
                 )
-                text_parts.append(str(target_line))
-                i += 4
-            elif byte in BBC_TOKENS:
-                text_parts.append(BBC_TOKENS[byte])
+                text_parts.append(str(target))
+                index += 4
+                continue
+
+            if byte in BBC_TOKENS:
+                token_text = BBC_TOKENS[byte]
+                text_parts.append(token_text)
                 if byte == 0xF4:  # REM
                     in_rem = True
-                i += 1
             elif 0x20 <= byte < 0x7F:
                 text_parts.append(chr(byte))
-                i += 1
             else:
                 text_parts.append("<${:02X}>".format(byte))
-                i += 1
 
+            index += 1
+
+        # Applesoft BASIC caps line numbers at 63999
+        safe_line_number = min(line_number, 63999)
         lines.append((
-            line_number,
+            safe_line_number,
             "".join(text_parts).rstrip(),
         ))
         offset += line_length
 
     return lines
+
+
+def sanitize_ascii_byte(character: str) -> int:
+    code = ord(character)
+    if 0x20 <= code < 0x7F:
+        return code
+    return ord(".")
 
 
 def encode_applesoft_body(text: str) -> bytes:
@@ -475,18 +471,11 @@ def encode_applesoft_body(text: str) -> bytes:
     while index < len(text):
         character = text[index]
 
-        # Preserve characters verbatim inside REM comments or string literals
-        # Strip null bytes (0x00) so Applesoft doesn't prematurely end the line
+        # Preserve characters as printable ASCII inside REM comments or string literals
         if in_rem or in_quotes:
             if character == '"' and not in_rem:
                 in_quotes = False
-            code = ord(character)
-            if code == 0:
-                output.append(ord(" "))
-            elif code < 128:
-                output.append(code & 0x7F)
-            else:
-                output.append(ord("?"))
+            output.append(sanitize_ascii_byte(character))
             index += 1
             continue
 
@@ -511,15 +500,9 @@ def encode_applesoft_body(text: str) -> bytes:
         if found:
             continue
 
-        # Normalize lowercase characters outside quotes/REM to uppercase for Applesoft
-        up_char = character.upper()
-        code = ord(up_char)
-        if code == 0:
-            output.append(ord(" "))
-        elif code < 128:
-            output.append(code & 0x7F)
-        else:
-            output.append(ord("?"))
+        # Applesoft BASIC requires uppercase outside strings/comments
+        upper_char = character.upper()
+        output.append(sanitize_ascii_byte(upper_char))
         index += 1
 
     return bytes(output)
@@ -534,12 +517,6 @@ def encode_applesoft_program(lines: Iterable[Tuple[int, str]]) -> bytes:
     program = bytearray()
 
     for line_number, text in lines:
-        if not 0 <= line_number <= MAX_APPLESOFT_LINE_NUMBER:
-            raise ValueError(
-                "Line number {} out of Applesoft range (0..{})".format(
-                    line_number, MAX_APPLESOFT_LINE_NUMBER
-                )
-            )
         body = encode_applesoft_body(text)
         next_address = address + 4 + len(body) + 1
         program.extend(struct.pack("<H", next_address))
@@ -574,44 +551,43 @@ def convert_file_payload(file: Dict) -> bytes:
             )
         return encode_applesoft_program(lines)
 
-    # Non-BASIC fallback: wrap printable text lines in safe REM statements
-    sanitized = bytes(
-        b if (0x20 <= b < 0x7F or b in (0x0A, 0x0D)) else ord(".")
+    # Fallback for non-BASIC files: strip null/control bytes and wrap in REM lines
+    cleaned_chars = [
+        chr(b) if (0x20 <= b < 0x7F or b in (0x0A, 0x0D)) else "."
         for b in payload
-    )
-    text = sanitized.decode("ascii", "replace")
+        if b != 0x00
+    ]
+    text = "".join(cleaned_chars)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = []
     line_number = 10
     for line in text.split("\n"):
-        if line_number > MAX_APPLESOFT_LINE_NUMBER:
-            break
         line = line[:200]
-        lines.append((line_number, "REM " + line))
+        lines.append((min(line_number, 63999), "REM " + line))
         line_number += 10
     if not lines:
         lines.append((10, "REM"))
     return encode_applesoft_program(lines)
 
 
-def make_unique_dos_filename(
-    name: str, directory: str, used_names: Set[str]
-) -> bytes:
-    clean = name.strip()
-    if "." in clean:
-        clean = clean.split(".", 1)[1]
-    if directory and directory != "$":
-        clean = "{}.{}".format(directory, clean)
-    base = clean.upper()[:30] or "FILE"
+def dos_filename(name: str, directory: str, seen_names: set) -> bytes:
+    clean_name = name.strip()
+    if "." in clean_name:
+        clean_name = clean_name.split(".", 1)[1]
+    base = clean_name.upper()[:30] or "UNTITLED"
 
+    # Disambiguate duplicate filenames across different DFS directories
     candidate = base
+    if candidate in seen_names:
+        prefix = "{}_".format(directory.upper())
+        candidate = (prefix + base)[:30]
     counter = 1
-    while candidate in used_names:
+    while candidate in seen_names:
         suffix = "_{}".format(counter)
         candidate = base[: 30 - len(suffix)] + suffix
         counter += 1
 
-    used_names.add(candidate)
+    seen_names.add(candidate)
     return candidate.encode("ascii", "replace")
 
 
@@ -667,8 +643,8 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
         file["dos_program"] = convert_file_payload(file)
 
     allocated_by_track: Dict[int, set] = {}
-    used_dos_names: Set[str] = set()
     catalog_entries = []
+    seen_names = set()
     track = FILE_START_TRACK
     sector = 1
 
@@ -681,22 +657,6 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
             1,
             (len(payload) + SECTOR_SIZE - 1) // SECTOR_SIZE,
         )
-        ts_sector_count = max(
-            1,
-            (data_sector_count + MAX_TS_ENTRIES_PER_SECTOR - 1)
-            // MAX_TS_ENTRIES_PER_SECTOR,
-        )
-
-        # Allocate chained Track/Sector list sectors
-        ts_addresses, track, sector = allocate_sectors(
-            track,
-            sector,
-            ts_sector_count,
-        )
-        for ts_t, ts_s in ts_addresses:
-            allocated_by_track.setdefault(ts_t, set()).add(ts_s)
-
-        # Allocate data sectors
         data_addresses, track, sector = allocate_sectors(
             track,
             sector,
@@ -707,57 +667,62 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
                 data_sector
             )
 
-        # Populate and write chained Track/Sector list sectors
-        for ts_idx, (ts_t, ts_s) in enumerate(ts_addresses):
+        # Support chained Track/Sector list sectors (122 pairs per T/S sector)
+        PAIRS_PER_TS_SECTOR = 122
+        ts_chunks = [
+            data_addresses[i : i + PAIRS_PER_TS_SECTOR]
+            for i in range(0, len(data_addresses), PAIRS_PER_TS_SECTOR)
+        ]
+        ts_sector_addresses, track, sector = allocate_sectors(
+            track,
+            sector,
+            len(ts_chunks),
+        )
+        for ts_t, ts_s in ts_sector_addresses:
+            allocated_by_track.setdefault(ts_t, set()).add(ts_s)
+
+        for chunk_idx, (chunk_pairs, (ts_t, ts_s)) in enumerate(
+            zip(ts_chunks, ts_sector_addresses)
+        ):
             ts_list = bytearray(SECTOR_SIZE)
-            if ts_idx + 1 < len(ts_addresses):
-                next_ts_t, next_ts_s = ts_addresses[ts_idx + 1]
+            if chunk_idx + 1 < len(ts_sector_addresses):
+                next_ts_t, next_ts_s = ts_sector_addresses[chunk_idx + 1]
                 ts_list[0x01] = next_ts_t
                 ts_list[0x02] = next_ts_s
-            sector_offset_in_file = ts_idx * MAX_TS_ENTRIES_PER_SECTOR
+            sector_offset_in_file = chunk_idx * PAIRS_PER_TS_SECTOR
             ts_list[0x05] = sector_offset_in_file & 0xFF
             ts_list[0x06] = (sector_offset_in_file >> 8) & 0xFF
 
-            chunk_addrs = data_addresses[
-                sector_offset_in_file : sector_offset_in_file + MAX_TS_ENTRIES_PER_SECTOR
-            ]
-            for entry_idx, (data_track, data_sector) in enumerate(chunk_addrs):
-                offset = 0x0C + entry_idx * 2
+            for index, (data_track, data_sector) in enumerate(chunk_pairs):
+                offset = 0x0C + index * 2
                 ts_list[offset] = data_track
                 ts_list[offset + 1] = data_sector
 
             ts_list_offset = dos_sector_offset(ts_t, ts_s)
-            disk[ts_list_offset:ts_list_offset + SECTOR_SIZE] = ts_list
+            disk[ts_list_offset : ts_list_offset + SECTOR_SIZE] = ts_list
 
-        # Write file data sectors
-        for index, (data_track, data_sector) in enumerate(
-            data_addresses
-        ):
+        for index, (data_track, data_sector) in enumerate(data_addresses):
             chunk = payload[
-                index * SECTOR_SIZE:(index + 1) * SECTOR_SIZE
+                index * SECTOR_SIZE : (index + 1) * SECTOR_SIZE
             ]
             data_offset = dos_sector_offset(
                 data_track,
                 data_sector,
             )
-            disk[
-                data_offset:data_offset + len(chunk)
-            ] = chunk
+            disk[data_offset : data_offset + len(chunk)] = chunk
             if len(chunk) < SECTOR_SIZE:
                 disk[
-                    data_offset + len(chunk):data_offset + SECTOR_SIZE
+                    data_offset + len(chunk) : data_offset + SECTOR_SIZE
                 ] = b"\x00" * (SECTOR_SIZE - len(chunk))
 
-        first_ts_track, first_ts_sector = ts_addresses[0]
-        dos_name = make_unique_dos_filename(
-            file["name"], file["directory"], used_dos_names
-        )
+        first_ts_track, first_ts_sector = ts_sector_addresses[0]
+        file_type = 0x02 | (0x80 if file.get("locked") else 0x00)
         catalog_entries.append({
             "ts_track": first_ts_track,
             "ts_sector": first_ts_sector,
-            "name": dos_name,
-            "locked": file["locked"],
-            "sector_count": ts_sector_count + data_sector_count,
+            "file_type": file_type,
+            "name": dos_filename(file["name"], file.get("directory", "$"), seen_names),
+            "sector_count": len(ts_sector_addresses) + data_sector_count,
         })
 
     catalog_index = 0
@@ -774,7 +739,7 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
             record = bytearray(b"\xA0" * 35)
             record[0x00] = entry["ts_track"]
             record[0x01] = entry["ts_sector"]
-            record[0x02] = 0x82 if entry["locked"] else 0x02
+            record[0x02] = entry["file_type"]
             filename = entry["name"]
             for index in range(30):
                 if index < len(filename):
@@ -783,9 +748,10 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
                     record[0x03 + index] = 0xA0
             record[0x21] = entry["sector_count"] & 0xFF
             record[0x22] = (entry["sector_count"] >> 8) & 0xFF
-            catalog[entry_offset:entry_offset + 35] = record
+            catalog[entry_offset : entry_offset + 35] = record
             catalog_index += 1
 
+        # Link to the next catalog sector only if more entries remain
         if catalog_index < len(catalog_entries) and catalog_sector > 1:
             catalog[0x01] = CATALOG_TRACK
             catalog[0x02] = catalog_sector - 1
@@ -797,12 +763,10 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
             CATALOG_TRACK,
             catalog_sector,
         )
-        disk[
-            catalog_offset:catalog_offset + SECTOR_SIZE
-        ] = catalog
+        disk[catalog_offset : catalog_offset + SECTOR_SIZE] = catalog
 
     vtoc_offset = dos_sector_offset(CATALOG_TRACK, 0)
-    vtoc = bytearray(disk[vtoc_offset:vtoc_offset + SECTOR_SIZE])
+    vtoc = bytearray(disk[vtoc_offset : vtoc_offset + SECTOR_SIZE])
     vtoc[0x01] = CATALOG_TRACK
     vtoc[0x02] = 15
     vtoc[0x03] = 3
@@ -812,15 +776,15 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
     vtoc[0x35] = 0x10
     vtoc[0x36] = 0
     vtoc[0x37] = 1
-    last_track = max(allocated_by_track, default=CATALOG_TRACK)
-    vtoc[0x30] = last_track
-    vtoc[0x31] = 1
+    # Start future DOS 3.3 allocations at Track 18 moving inward (-1) so free tracks 3-16 are usable
+    vtoc[0x30] = FILE_START_TRACK
+    vtoc[0x31] = 0xFF
     vtoc[0x38:0xC4] = b"\xFF\xFF\x00\x00" * 35
 
     for track_number in range(35):
         bitmap_offset = 0x38 + track_number * 4
         if track_number in (0, 1, 2, CATALOG_TRACK):
-            vtoc[bitmap_offset:bitmap_offset + 4] = b"\x00\x00\x00\x00"
+            vtoc[bitmap_offset : bitmap_offset + 4] = b"\x00\x00\x00\x00"
         elif track_number in allocated_by_track:
             mask = 0xFFFF
             for sector_number in allocated_by_track[track_number]:
@@ -830,9 +794,9 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
             vtoc[bitmap_offset + 2] = 0
             vtoc[bitmap_offset + 3] = 0
         else:
-            vtoc[bitmap_offset:bitmap_offset + 4] = b"\xFF\xFF\x00\x00"
+            vtoc[bitmap_offset : bitmap_offset + 4] = b"\xFF\xFF\x00\x00"
 
-    disk[vtoc_offset:vtoc_offset + SECTOR_SIZE] = vtoc
+    disk[vtoc_offset : vtoc_offset + SECTOR_SIZE] = vtoc
     return disk
 
 
