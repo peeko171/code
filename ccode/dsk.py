@@ -1,4 +1,4 @@
-# dfs_to_dsk.py
+# dsk.py
 #
 # Paste the Acorn BBC DFS hexadecimal dump below, and place a bootable
 # Apple DOS 3.3 disk image named dos.dsk in the same directory.
@@ -33,19 +33,23 @@ CATALOG_ENTRY_OFFSETS = (
 )
 
 BBC_TOKENS = {
-    0xF1: "PRINT ",
-    0xE5: "GOTO ",
-    0xE3: "FOR ",
-    0xED: "NEXT ",
-    0xE7: "IF ",
     0x8C: "THEN ",
+    0xE3: "FOR ",
+    0xE4: "GOSUB ",
+    0xE5: "GOTO ",
+    0xE7: "IF ",
     0xE8: "INPUT ",
+    0xED: "NEXT ",
+    0xF1: "PRINT ",
     0xF4: "REM ",
+    0xF8: "RETURN",
 }
 
 APPLESOFT_TOKENS = {
     "PRINT": 0xBA,
     "GOTO": 0xAB,
+    "GOSUB": 0xB0,
+    "RETURN": 0xB1,
     "FOR": 0x81,
     "NEXT": 0x82,
     "IF": 0xAD,
@@ -142,6 +146,14 @@ def is_bbc_basic(payload: bytes) -> bool:
     return len(payload) >= 4 and payload[0] == 0x0D
 
 
+def decode_bbc_line_number(b1: int, b2: int, b3: int) -> int:
+    # BBC BASIC encodes 16-bit target line numbers after 0x8D across 3 bytes:
+    # b1 encodes the two MSBs of the low and high bytes, masked with 0x54.
+    low = ((b1 << 2) & 0xC0) ^ b2
+    high = ((b1 << 4) & 0xC0) ^ b3
+    return (high << 8) | low
+
+
 def decode_bbc_basic(payload: bytes) -> List[Tuple[int, str]]:
     lines = []
     offset = 0
@@ -169,13 +181,23 @@ def decode_bbc_basic(payload: bytes) -> List[Tuple[int, str]]:
 
         body = payload[offset + 4:body_end].rstrip(b"\x0D")
         text_parts = []
-        for byte in body:
-            if byte in BBC_TOKENS:
+        idx = 0
+        while idx < len(body):
+            byte = body[idx]
+            if byte == 0x8D and idx + 3 < len(body):
+                target_line = decode_bbc_line_number(
+                    body[idx + 1], body[idx + 2], body[idx + 3]
+                )
+                text_parts.append(str(target_line))
+                idx += 4
+                continue
+            elif byte in BBC_TOKENS:
                 text_parts.append(BBC_TOKENS[byte])
             elif 0x20 <= byte < 0x7F:
                 text_parts.append(chr(byte))
             else:
                 text_parts.append("<${:02X}>".format(byte))
+            idx += 1
 
         lines.append((
             line_number,
@@ -196,6 +218,7 @@ def encode_applesoft_body(text: str) -> bytes:
     while index < len(text):
         character = text[index]
 
+        # Preserve characters verbatim inside REM comments or string literals
         if in_rem or in_quotes:
             if character == '"' and not in_rem:
                 in_quotes = False
@@ -206,12 +229,14 @@ def encode_applesoft_body(text: str) -> bytes:
             index += 1
             continue
 
+        # Enter string literal mode on opening quote
         if character == '"':
             in_quotes = True
             output.append(ord('"'))
             index += 1
             continue
 
+        # Check for Applesoft keywords outside strings and comments
         found = False
         for keyword, token in SORTED_APPLESOFT_TOKENS:
             if upper.startswith(keyword, index):
@@ -313,10 +338,13 @@ def allocate_sectors(
 
 
 def clear_converted_file_area(disk: bytearray) -> None:
+    # Preserve DOS boot/system tracks 0-16.
+    # Clear old DOS catalog sectors 15 through 1.
     for sector in range(1, 16):
         offset = dos_sector_offset(CATALOG_TRACK, sector)
         disk[offset:offset + SECTOR_SIZE] = b"\x00" * SECTOR_SIZE
 
+    # Clear possible old file sectors on tracks 18-34.
     for track in range(FILE_START_TRACK, 35):
         for sector in range(16):
             offset = dos_sector_offset(track, sector)
@@ -441,6 +469,7 @@ def build_bootable_disk(files: List[Dict]) -> bytearray:
             catalog[entry_offset:entry_offset + 35] = record
             catalog_index += 1
 
+        # Link to the next catalog sector only if more entries remain
         if catalog_index < len(catalog_entries) and catalog_sector > 1:
             catalog[0x01] = CATALOG_TRACK
             catalog[0x02] = catalog_sector - 1
