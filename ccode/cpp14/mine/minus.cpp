@@ -16,6 +16,11 @@ double divide(double aaaa,double bbbb) {
     return cccc;
 }
 
+double adds(double aaaaa,double bbbbb) {
+    double ccccc = aaaaa + bbbbb;
+    return ccccc;
+}
+
 int main() {
     double a,b;
     cin >> a >> b;
@@ -24,4 +29,6 @@ int main() {
     cout << mult(a,b) << endl;
     cin >> a >> b;
     cout << divide(a,b) << endl;
+    cin >> a >> b;
+    cout << adds(a,b) << endl;
 }
