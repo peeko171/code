@@ -5,7 +5,7 @@ using namespace std;
 int main()
 {
 int count,number;
-count = 102;
+cin >> count;
 number = 0;
 while(count!=0)
 {
