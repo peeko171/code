@@ -1,4 +1,4 @@
 print("km to miles converter")
 km = int(input("km input\n==> "))
 miles = km * 0.62
-print("miles: " + str(miles))
+print("input in miles: " + str(miles))
