@@ -29,6 +29,6 @@ jobs:
       - name: Build and push devcontainer image
         uses: devcontainers/ci@v0.3
         with:
-          imageName: ghcr.io/${{ github.repository_owner }}/python-turtle-desktop
+          imageName: ghcr.io/peeko171/python-turtle-desktop
           imageTag: latest
           push: always
