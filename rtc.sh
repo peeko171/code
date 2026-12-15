@@ -1,1 +1,1 @@
-npx create-cloudflare@latest gba --existing-script gba
+npx create-cloudflare@latest rtc --existing-script rtc
