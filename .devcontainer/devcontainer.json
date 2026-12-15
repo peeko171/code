@@ -1,6 +1,9 @@
 {
   "name": "Python Turtle Desktop",
-  "image": "ghcr.io/peeko171/python-turtle-desktop:latest",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/desktop-lite:1": {}
+  },
   "postCreateCommand": "bash .devcontainer/setup.sh",
   "forwardPorts": [6080],
   "portsAttributes": {
