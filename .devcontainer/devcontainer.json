@@ -6,7 +6,7 @@
   "portsAttributes": {
     "6080": {
       "label": "Desktop",
-      "onAutoForward": "openBrowser"
+      "onAutoForward": "silent"
     }
   },
   "customizations": {
