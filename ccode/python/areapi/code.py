@@ -1,4 +1,4 @@
 import math
-r = int(input("radius?\n==> "))
+r = float(input("radius?\n==> "))
 area = math.pi*r**2
-print("area: " + str(area))
+print("area: " + str(round(area,2)))
